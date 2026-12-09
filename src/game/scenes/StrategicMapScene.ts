@@ -14,10 +14,6 @@ export interface MapSceneConfig {
   callbacks: MapSceneCallbacks;
 }
 
-// Phaser may recreate/boot a Scene instance through its SceneManager. Keep the
-// latest mount configuration outside the instance as a safe fallback for init().
-let pendingMapSceneConfig: MapSceneConfig | null = null;
-
 interface ProvinceRender {
   id: string;
   graphics: Phaser.GameObjects.Graphics;
@@ -75,6 +71,7 @@ export class StrategicMapScene extends Phaser.Scene {
   private borderGraphics: Phaser.GameObjects.Graphics | null = null;
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
+  private cameraInitialized = false;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
   private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true };
@@ -84,20 +81,25 @@ export class StrategicMapScene extends Phaser.Scene {
     super('StrategicMap');
   }
 
-  /** Phaser constructs scene classes without forwarding custom constructor arguments. */
+  /** Configure this exact Scene instance before Phaser boots it. */
   configure(cfg: MapSceneConfig): void {
-    pendingMapSceneConfig = cfg;
+    if (!cfg || typeof cfg.getState !== 'function' || !cfg.callbacks
+      || typeof cfg.callbacks.onProvinceClick !== 'function'
+      || typeof cfg.callbacks.onProvinceHover !== 'function') {
+      throw new Error('StrategicMapScene.configure cần getState và đủ hai callback bản đồ.');
+    }
     this.cfg = cfg;
   }
 
   init(cfg?: MapSceneConfig): void {
-    const suppliedConfig = cfg && typeof cfg.getState === 'function' ? cfg : null;
-    if (suppliedConfig) pendingMapSceneConfig = suppliedConfig;
-    this.cfg = suppliedConfig ?? this.cfg ?? pendingMapSceneConfig!;
+    // Phaser passes scene-start data to init(); support it, but never borrow a
+    // module-global config from another mounted game instance.
+    if (cfg) this.configure(cfg);
     if (!this.cfg || typeof this.cfg.getState !== 'function' || !this.cfg.callbacks) {
-      throw new Error('StrategicMapScene thiếu cấu hình getState/callbacks. Kiểm tra createGame() trước khi khởi tạo Phaser.');
+      throw new Error('StrategicMapScene chưa được configure trước khi Phaser khởi tạo. Hãy gọi scene.configure(...) trước new Phaser.Game(...).');
     }
     this.mapReady = false;
+    this.cameraInitialized = false;
     this.provinceRenders = [];
     this.geographicProvinceRenders = [];
     this.geographicHitZones = [];
@@ -695,6 +697,7 @@ export class StrategicMapScene extends Phaser.Scene {
         const worldPointAfter = cam.getWorldPoint(pointer.x, pointer.y);
         cam.scrollX += worldPointBefore.x - worldPointAfter.x;
         cam.scrollY += worldPointBefore.y - worldPointAfter.y;
+        this.refreshMapDetail(next);
       }
     });
 
@@ -743,10 +746,16 @@ export class StrategicMapScene extends Phaser.Scene {
     const width = Math.max(1, this.scale.width);
     const height = Math.max(1, this.scale.height);
     const fit = Math.min(width / MAP_WIDTH, height / MAP_HEIGHT);
-    cam.setZoom(Math.max(0.2, Math.min(fit, 1.25)));
-    cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+
+    // Fit once on first boot. A responsive resize must not unexpectedly reset
+    // the player's zoom and pan position in the middle of inspecting a province.
+    if (!this.cameraInitialized) {
+      cam.setZoom(Math.max(0.2, Math.min(fit, 1.25)));
+      cam.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+      this.cameraInitialized = true;
+    }
     this.refreshMapDetail(cam.zoom);
-    this.cameras.main.setDeadzone(0, 0);
+    cam.setDeadzone(0, 0);
   }
 
   /** Repaint every province based on owner + hover + selection. */
