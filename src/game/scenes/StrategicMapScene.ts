@@ -235,6 +235,15 @@ export class StrategicMapScene extends Phaser.Scene {
     this.drawSettlementAndArmyMarkers(world);
     this.drawBorders(world);
 
+    // Render the geographic reference layers on the main campaign map.
+    // Keep physical geography in its own container so the terrain toggle works
+    // without hiding the base map artwork or province ownership overlays.
+    this.drawHistoricalPhysicalFeatures(this.terrainContainer!);
+    this.drawRealmLabels(world);
+    this.drawCompassRose(world);
+    this.geographicMapReady = true;
+    this.drawAdministrativeEraLabels(world);
+
     this.setupCamera();
     this.mapReady = true;
     this.redrawProvinces();
