@@ -200,21 +200,16 @@ export class StrategicMapScene extends Phaser.Scene {
       world.add(g);
       this.provinceRenders.push({ id: province.id, graphics: g, fill: 0xffffff });
 
-      // Use an invisible Zone with a polygon hit area. Polygon points are local
-      // to the hit area, avoiding the world-coordinate offset of add.polygon().
-      const minX = Math.min(...province.polygon.map((p) => p.x));
-      const maxX = Math.max(...province.polygon.map((p) => p.x));
-      const minY = Math.min(...province.polygon.map((p) => p.y));
-      const maxY = Math.max(...province.polygon.map((p) => p.y));
-      const width = Math.max(1, maxX - minX);
-      const height = Math.max(1, maxY - minY);
-      const hitArea = new Phaser.Geom.Polygon(
-        province.polygon.map((p) => new Phaser.Geom.Point(p.x - minX, p.y - minY))
-      );
+      // Legacy province polygons belong to the old schematic map and do not
+      // align with the supplied geographic raster. Use a small geographic
+      // anchor hit target until historically grounded province geometry exists.
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
+      const hitArea = new Phaser.Geom.Circle(0, 0, 28);
       const shape = this.add
-        .zone(minX, minY, width, height)
-        .setOrigin(0)
-        .setInteractive(hitArea, Phaser.Geom.Polygon.Contains);
+        .zone(point.x, point.y, 56, 56)
+        .setInteractive(hitArea, Phaser.Geom.Circle.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) this.pendingProvinceClick = province.id;
@@ -645,17 +640,9 @@ export class StrategicMapScene extends Phaser.Scene {
 
   private drawBorders(world: Phaser.GameObjects.Container): void {
     const g = this.add.graphics();
-    // Legacy strategic-region outlines stay faint during the geographic transition.
-    // The visible administrative reference layer is drawn separately above them.
-    g.lineStyle(1.1, PALETTE.ink, 0.2);
-    for (const province of PROVINCES) {
-      g.beginPath();
-      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
-      );
-      g.closePath();
-      g.strokePath();
-    }
+    // Do not draw legacy province polygons here: they were authored in a
+    // different schematic coordinate space and visibly misrepresent borders
+    // on the geographic campaign artwork. Real border geometry is still pending.
     g.setDepth(3);
     g.setVisible(this.layers.borders);
     this.borderGraphics = g;
@@ -850,24 +837,20 @@ export class StrategicMapScene extends Phaser.Scene {
 
       const g = render.graphics;
       g.clear();
-      // Keep ownership tint subtle so the real terrain and modern geographic outlines
-      // remain readable. Selection/hover still provide a clear interaction cue.
-      g.fillStyle(baseColor, isSelected ? 0.5 : isHovered ? 0.18 : 0.035);
-      g.beginPath();
-      province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-        i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
-      );
-      g.closePath();
-      g.fillPath();
-
+      // Never paint the legacy schematic polygons over the geographic artwork.
+      // Until real historical province boundaries are available, show ownership
+      // and selection only as a compact marker at the province's geographic anchor.
+      g.clear();
+      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
+      if (!anchor) continue;
+      const point = projectGeoPoint(anchor.lon, anchor.lat);
+      if (isSelected || isHovered) {
+        g.fillStyle(baseColor, isSelected ? 0.22 : 0.12);
+        g.fillCircle(point.x, point.y, isSelected ? 25 : 20);
+      }
       if (isSelected) {
-        g.lineStyle(4, PALETTE.selected, 1);
-        g.beginPath();
-        province.polygon.forEach((p: { x: number; y: number }, i: number) =>
-          i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
-        );
-        g.closePath();
-        g.strokePath();
+        g.lineStyle(3.5, PALETTE.selected, 1);
+        g.strokeCircle(point.x, point.y, 25);
       }
     }
     for (const render of this.geographicProvinceRenders) {
