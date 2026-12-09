@@ -206,9 +206,9 @@ export class StrategicMapScene extends Phaser.Scene {
       const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
-      const hitArea = new Phaser.Geom.Circle(28, 28, 28);
+      const hitArea = new Phaser.Geom.Circle(18, 18, 18);
       const shape = this.add
-        .zone(point.x, point.y, 56, 56)
+        .zone(point.x, point.y, 36, 36)
         .setOrigin(0)
         .setInteractive(hitArea, Phaser.Geom.Circle.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
@@ -846,11 +846,11 @@ export class StrategicMapScene extends Phaser.Scene {
       const point = projectGeoPoint(anchor.lon, anchor.lat);
       if (isSelected || isHovered) {
         g.fillStyle(baseColor, isSelected ? 0.22 : 0.12);
-        g.fillCircle(point.x, point.y, isSelected ? 25 : 20);
+        g.fillCircle(point.x, point.y, isSelected ? 16 : 12);
       }
       if (isSelected) {
-        g.lineStyle(3.5, PALETTE.selected, 1);
-        g.strokeCircle(point.x, point.y, 25);
+        g.lineStyle(2.5, PALETTE.selected, 1);
+        g.strokeCircle(point.x, point.y, 16);
       }
     }
     for (const render of this.geographicProvinceRenders) {
