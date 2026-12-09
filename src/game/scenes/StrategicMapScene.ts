@@ -646,7 +646,7 @@ export class StrategicMapScene extends Phaser.Scene {
     const g = this.add.graphics();
     // Legacy strategic-region outlines stay faint during the geographic transition.
     // The visible administrative reference layer is drawn separately above them.
-    g.lineStyle(1.6, PALETTE.ink, 0.62);
+    g.lineStyle(1.1, PALETTE.ink, 0.2);
     for (const province of PROVINCES) {
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
@@ -847,7 +847,7 @@ export class StrategicMapScene extends Phaser.Scene {
       g.clear();
       // Keep ownership tint subtle so the real terrain and modern geographic outlines
       // remain readable. Selection/hover still provide a clear interaction cue.
-      g.fillStyle(baseColor, isSelected ? 0.78 : isHovered ? 0.48 : 0.19);
+      g.fillStyle(baseColor, isSelected ? 0.5 : isHovered ? 0.18 : 0.035);
       g.beginPath();
       province.polygon.forEach((p: { x: number; y: number }, i: number) =>
         i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)
@@ -883,7 +883,7 @@ export class StrategicMapScene extends Phaser.Scene {
       graphics.lineStyle(
         selected ? 3.5 : 1.25,
         selected ? PALETTE.selected : render.borderColor,
-        selected ? 1 : this.layers.borders ? 0.9 : 0,
+        selected ? 1 : this.layers.borders ? 0.38 : 0,
       );
       graphics.beginPath();
       render.points.forEach((point, index) => index === 0 ? graphics.moveTo(point.x, point.y) : graphics.lineTo(point.x, point.y));
