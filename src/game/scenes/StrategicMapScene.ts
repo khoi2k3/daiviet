@@ -72,6 +72,8 @@ export class StrategicMapScene extends Phaser.Scene {
   private adminBoundaryGraphics: Phaser.GameObjects.Graphics | null = null;
   private terrainContainer: Phaser.GameObjects.Container | null = null;
   private cameraInitialized = false;
+  private minimapContainer: Phaser.GameObjects.Container | null = null;
+  private minimapViewport: Phaser.GameObjects.Graphics | null = null;
   private dragState = { active: false, dragged: false, startX: 0, startY: 0, x: 0, y: 0 };
   private pendingProvinceClick: string | null = null;
   private layers: { labels: boolean; borders: boolean; terrain: boolean; settlements: boolean; resources: boolean; ports: boolean } = { labels: true, borders: true, terrain: true, settlements: true, resources: true, ports: true };
@@ -116,6 +118,8 @@ export class StrategicMapScene extends Phaser.Scene {
     this.resourceIconPool = [];
     this.adminBoundaryGraphics = null;
     this.terrainBaseImage = null;
+    this.minimapContainer = null;
+    this.minimapViewport = null;
   }
 
   preload(): void {
@@ -247,6 +251,7 @@ export class StrategicMapScene extends Phaser.Scene {
     this.drawAdministrativeEraLabels(world);
 
     this.setupCamera();
+    this.createMinimap();
     this.mapReady = true;
     this.redrawProvinces();
     this.setLayers(this.layers);
@@ -680,6 +685,67 @@ export class StrategicMapScene extends Phaser.Scene {
     this.redrawProvinces();
   }
 
+  /**
+   * Read-only minimap preview. It mirrors the campaign artwork and current
+   * camera viewport; it deliberately has no pointer handlers or hit targets.
+   */
+  private createMinimap(): void {
+    if (!this.textures.exists(this.terrainBaseKey)) return;
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const panelWidth = width + padding * 2;
+    const panelHeight = height + padding * 2;
+
+    const panel = this.add.graphics();
+    panel.fillStyle(0x17251e, 0.88);
+    panel.fillRoundedRect(0, 0, panelWidth, panelHeight, 5);
+    panel.lineStyle(1, 0xd9c9a2, 0.9);
+    panel.strokeRoundedRect(0, 0, panelWidth, panelHeight, 5);
+
+    const preview = this.add.image(padding, padding, this.terrainBaseKey)
+      .setOrigin(0)
+      .setDisplaySize(width, height);
+    const viewport = this.add.graphics();
+
+    this.minimapContainer = this.add.container(0, 0, [panel, preview, viewport]);
+    this.minimapContainer.setScrollFactor(0).setDepth(10000);
+    this.minimapViewport = viewport;
+    this.layoutMinimap();
+  }
+
+  private layoutMinimap(): void {
+    if (!this.minimapContainer) return;
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const margin = 12;
+    this.minimapContainer.setPosition(
+      Math.max(margin, this.scale.width - width - padding * 2 - margin),
+      Math.max(margin, this.scale.height - height - padding * 2 - margin),
+    );
+  }
+
+  update(): void {
+    if (!this.minimapContainer || !this.minimapViewport || !this.cameras?.main) return;
+    this.layoutMinimap();
+
+    const width = 108;
+    const height = width * MAP_HEIGHT / MAP_WIDTH;
+    const padding = 6;
+    const view = this.cameras.main.worldView;
+    const x = padding + Phaser.Math.Clamp(view.x / MAP_WIDTH, 0, 1) * width;
+    const y = padding + Phaser.Math.Clamp(view.y / MAP_HEIGHT, 0, 1) * height;
+    const w = Phaser.Math.Clamp(view.width / MAP_WIDTH, 0, 1) * width;
+    const h = Phaser.Math.Clamp(view.height / MAP_HEIGHT, 0, 1) * height;
+
+    this.minimapViewport.clear();
+    this.minimapViewport.fillStyle(0xf8e9b8, 0.12);
+    this.minimapViewport.fillRect(x, y, w, h);
+    this.minimapViewport.lineStyle(1.5, 0xffe8a3, 1);
+    this.minimapViewport.strokeRect(x, y, w, h);
+  }
+
   private setupCamera(): void {
     const cam = this.cameras.main;
     cam.setBackgroundColor('#a9c6c5');
@@ -756,6 +822,7 @@ export class StrategicMapScene extends Phaser.Scene {
     }
     this.refreshMapDetail(cam.zoom);
     cam.setDeadzone(0, 0);
+    this.layoutMinimap();
   }
 
   /** Repaint every province based on owner + hover + selection. */
