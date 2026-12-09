@@ -735,10 +735,14 @@ export class StrategicMapScene extends Phaser.Scene {
     const height = width * MAP_HEIGHT / MAP_WIDTH;
     const padding = 6;
     const view = this.cameras.main.worldView;
-    const x = padding + Phaser.Math.Clamp(view.x / MAP_WIDTH, 0, 1) * width;
-    const y = padding + Phaser.Math.Clamp(view.y / MAP_HEIGHT, 0, 1) * height;
-    const w = Phaser.Math.Clamp(view.width / MAP_WIDTH, 0, 1) * width;
-    const h = Phaser.Math.Clamp(view.height / MAP_HEIGHT, 0, 1) * height;
+    const left = Phaser.Math.Clamp(view.x / MAP_WIDTH, 0, 1);
+    const top = Phaser.Math.Clamp(view.y / MAP_HEIGHT, 0, 1);
+    const right = Phaser.Math.Clamp((view.x + view.width) / MAP_WIDTH, 0, 1);
+    const bottom = Phaser.Math.Clamp((view.y + view.height) / MAP_HEIGHT, 0, 1);
+    const x = padding + left * width;
+    const y = padding + top * height;
+    const w = Math.max(0, right - left) * width;
+    const h = Math.max(0, bottom - top) * height;
 
     this.minimapViewport.clear();
     this.minimapViewport.fillStyle(0xf8e9b8, 0.12);
@@ -880,7 +884,7 @@ export class StrategicMapScene extends Phaser.Scene {
           : PALETTE.nation[owner as NationId] ?? 0x9a8d6e;
       const graphics = render.graphics;
       graphics.clear();
-      graphics.fillStyle(tint, selected ? 0.48 : hovered ? 0.3 : 0.14);
+      graphics.fillStyle(tint, selected ? 0.46 : hovered ? 0.2 : 0.035);
       graphics.lineStyle(
         selected ? 3.5 : 1.25,
         selected ? PALETTE.selected : render.borderColor,
