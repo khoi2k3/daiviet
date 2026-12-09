@@ -358,6 +358,7 @@ export class StrategicMapScene extends Phaser.Scene {
       {name:'ĐẠI MINH',lon:105.2,lat:26.5,size:22},
       {name:'ĐẠI VIỆT',lon:106.0,lat:19.0,size:24},
       {name:'LAN XANG',lon:102.4,lat:18.6,size:18},
+      {name:'BỒN MAN',lon:103.1,lat:19.5,size:14},
       {name:'CHÂN LẠP',lon:103.8,lat:12.1,size:18},
       {name:'CHAMPA',lon:109.1,lat:14.3,size:18},
     ];
