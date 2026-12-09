@@ -206,11 +206,15 @@ export class StrategicMapScene extends Phaser.Scene {
       const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
-      const hitArea = new Phaser.Geom.Circle(18, 18, 18);
+      // These gameplay regions use the same projected map coordinate system
+      // as GEO_ANCHORS. Polygon hit areas make the whole region selectable.
+      const polygon = new Phaser.Geom.Polygon(
+        province.polygon.map(({ x, y }) => new Phaser.Geom.Point(x, y))
+      );
       const shape = this.add
-        .zone(point.x, point.y, 36, 36)
+        .zone(0, 0, MAP_WIDTH, MAP_HEIGHT)
         .setOrigin(0)
-        .setInteractive(hitArea, Phaser.Geom.Circle.Contains);
+        .setInteractive(polygon, Phaser.Geom.Polygon.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.leftButtonDown()) this.pendingProvinceClick = province.id;
@@ -837,21 +841,25 @@ export class StrategicMapScene extends Phaser.Scene {
       const isHovered = this.hoveredId === province.id;
 
       const g = render.graphics;
-      // Never paint the legacy schematic polygons over the geographic artwork.
-      // Until real historical province boundaries are available, show ownership
-      // and selection only as a compact marker at the province's geographic anchor.
+      // These are strategic gameplay regions, not surveyed 15th-century
+      // administrative borders. Their centers are calibrated to the geographic
+      // raster; use a restrained fill so ownership covers the whole region.
       g.clear();
-      const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
-      if (!anchor) continue;
-      const point = projectGeoPoint(anchor.lon, anchor.lat);
-      if (isSelected || isHovered) {
-        g.fillStyle(baseColor, isSelected ? 0.22 : 0.12);
-        g.fillCircle(point.x, point.y, isSelected ? 16 : 12);
-      }
-      if (isSelected) {
-        g.lineStyle(2.5, PALETTE.selected, 1);
-        g.strokeCircle(point.x, point.y, 16);
-      }
+      if (province.polygon.length < 3) continue;
+      g.fillStyle(baseColor, isSelected ? 0.30 : isHovered ? 0.22 : 0.075);
+      g.lineStyle(
+        isSelected ? 3 : isHovered ? 2 : 1.15,
+        isSelected ? PALETTE.selected : baseColor,
+        this.layers.borders ? (isSelected || isHovered ? 1 : 0.58) : 0,
+      );
+      g.beginPath();
+      province.polygon.forEach((point, index) => {
+        if (index === 0) g.moveTo(point.x, point.y);
+        else g.lineTo(point.x, point.y);
+      });
+      g.closePath();
+      g.fillPath();
+      g.strokePath();
     }
     for (const render of this.geographicProvinceRenders) {
       const province = PROVINCES.find((item) => item.id === render.provinceId);
