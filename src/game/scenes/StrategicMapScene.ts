@@ -206,9 +206,10 @@ export class StrategicMapScene extends Phaser.Scene {
       const anchor = GEO_ANCHORS.find((item) => item.id === province.id);
       if (!anchor) continue;
       const point = projectGeoPoint(anchor.lon, anchor.lat);
-      const hitArea = new Phaser.Geom.Circle(0, 0, 28);
+      const hitArea = new Phaser.Geom.Circle(28, 28, 28);
       const shape = this.add
         .zone(point.x, point.y, 56, 56)
+        .setOrigin(0)
         .setInteractive(hitArea, Phaser.Geom.Circle.Contains);
       if (shape.input) shape.input.cursor = 'pointer';
       shape.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -836,7 +837,6 @@ export class StrategicMapScene extends Phaser.Scene {
       const isHovered = this.hoveredId === province.id;
 
       const g = render.graphics;
-      g.clear();
       // Never paint the legacy schematic polygons over the geographic artwork.
       // Until real historical province boundaries are available, show ownership
       // and selection only as a compact marker at the province's geographic anchor.
